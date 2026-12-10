@@ -1,0 +1,6 @@
+{
+  "name": "Nightfall Hollow",
+  "description": "Realistic 3D online co-op zombie survival game with cave mining, base building, weapon crafting, and first/third-person viewpoints.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
