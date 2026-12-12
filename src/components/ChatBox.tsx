@@ -61,8 +61,8 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
 
   return (
     <div
-      className={`fixed left-3 sm:left-4 z-20 w-[min(22rem,calc(100vw-1.5rem))] flex flex-col gap-1.5 pointer-events-auto ${
-        touchMode ? 'bottom-44' : 'bottom-24'
+      className={`fixed left-2.5 sm:left-3 z-20 w-[min(21rem,calc(100vw-1.25rem))] flex flex-col gap-1.5 pointer-events-auto ${
+        touchMode ? 'bottom-48' : 'bottom-16'
       }`}
     >
       {chatOpen && (

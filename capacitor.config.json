@@ -1,0 +1,14 @@
+{
+  "appId": "com.nightfallhollow.survival",
+  "appName": "Nightfall Hollow",
+  "webDir": "dist",
+  "server": {
+    "url": "https://ais-pre-jmhvdi7go6kv7tw4o5cpgo-1033254634896.europe-west2.run.app",
+    "cleartext": true,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#0b0e12"
+  }
+}

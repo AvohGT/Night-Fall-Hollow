@@ -6,8 +6,10 @@ import {
   Gauge,
   Lock,
   LogOut,
+  Music,
   Play,
   SlidersHorizontal,
+  Smartphone,
   Unlock,
   UserCheck,
   UserX,
@@ -31,7 +33,9 @@ interface PauseMenuProps {
   qualityPreset: QualityPreset;
   renderDistance: number;
   muted: boolean;
+  musicMuted: boolean;
   touchMode: boolean;
+  gyroEnabled: boolean;
   saving: boolean;
   onResume: () => void;
   onSaveAndQuit: () => void;
@@ -39,7 +43,10 @@ interface PauseMenuProps {
   onCycleQuality: () => void;
   onChangeRenderDistance: (meters: number) => void;
   onToggleMute: () => void;
+  onToggleMusic: () => void;
   onToggleTouchMode: () => void;
+  onToggleGyro: () => void;
+  onCalibrateGyro: () => void;
   onKickPlayer: (targetId: string) => void;
   onBanPlayer: (targetId: string) => void;
   onUnbanPlayer: (nameKey: string) => void;
@@ -59,7 +66,9 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
   qualityPreset,
   renderDistance,
   muted,
+  musicMuted,
   touchMode,
+  gyroEnabled,
   saving,
   onResume,
   onSaveAndQuit,
@@ -67,7 +76,10 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
   onCycleQuality,
   onChangeRenderDistance,
   onToggleMute,
+  onToggleMusic,
   onToggleTouchMode,
+  onToggleGyro,
+  onCalibrateGyro,
   onKickPlayer,
   onBanPlayer,
   onUnbanPlayer,
@@ -131,7 +143,9 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
               <Gauge className="w-4 h-4 text-emerald-400" />
               Graphics
             </span>
-            <span className="text-slate-300 font-semibold capitalize">{qualityPreset}</span>
+            <span className="text-slate-300 font-semibold capitalize">
+              {qualityPreset === 'very_low' ? 'Very Low' : qualityPreset}
+            </span>
           </button>
 
           <button
@@ -161,7 +175,42 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
             </span>
             <span className="text-slate-300 font-semibold">{touchMode ? 'On' : 'Off'}</span>
           </button>
+
+          <button
+            type="button"
+            onClick={onToggleMusic}
+            className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#171f2b] hover:bg-[#1e2838] border border-white/10 text-xs font-medium text-slate-100"
+          >
+            <span className="flex items-center gap-2">
+              <Music className={`w-4 h-4 ${musicMuted ? 'text-slate-500' : 'text-amber-300'}`} />
+              Music
+            </span>
+            <span className="text-slate-300 font-semibold">{musicMuted ? 'Off' : 'On'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleGyro}
+            className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#171f2b] hover:bg-[#1e2838] border border-white/10 text-xs font-medium text-slate-100"
+          >
+            <span className="flex items-center gap-2">
+              <Smartphone className={`w-4 h-4 ${gyroEnabled ? 'text-sky-400' : 'text-slate-500'}`} />
+              Gyroscope
+            </span>
+            <span className="text-slate-300 font-semibold">{gyroEnabled ? 'On' : 'Off'}</span>
+          </button>
         </div>
+
+        {gyroEnabled && (
+          <button
+            type="button"
+            onClick={onCalibrateGyro}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-xs font-semibold text-sky-200 transition-colors"
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            Calibrate Gyroscope Level
+          </button>
+        )}
 
         {/* Live Render Distance Slider */}
         <div className="px-3.5 py-2.5 rounded-xl bg-[#161c25] border border-white/10 space-y-1.5">
@@ -311,7 +360,7 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
 
         <div className="px-3 py-2 rounded-xl bg-[#0d1117] border border-white/8 text-[11px] text-slate-400 leading-relaxed">
           <span className="text-slate-200 font-medium">Controls:</span> WASD Move · Shift Sprint ·
-          Left-Click Attack/Mine · Right-Click Aim · E Open Door · R Repair/Rotate · C Craft · B Build · Enter/T Chat · M Voice · P Pause
+          Left-Click Attack/Mine · Right-Click Aim / Shield · G Block · E Interact / Hearth / Forge · Q Eat/Heal · R Rotate/Repair · I / Tab Inventory · Enter/T Chat · M Voice · P Pause
         </div>
 
         <div className="space-y-2 pt-1">

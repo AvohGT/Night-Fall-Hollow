@@ -17,6 +17,7 @@ import {
   Settings,
   Shield,
   SlidersHorizontal,
+  Smartphone,
   Sun,
   Trash2,
   Unlock,
@@ -29,13 +30,16 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { PublicRoomSummary, RoomMode, SavedWorldData } from '../../shared/types.ts';
 import { DAY_FRACTION, formatWorldClock } from '../../shared/worldMath.ts';
 import type { PovMode, QualityPreset } from '../game/GameEngine.ts';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
 
 export interface GameSettings {
   quality: QualityPreset;
   renderDistance: number;
   defaultPov: PovMode;
   touchPref: 'auto' | 'on' | 'off';
+  gyroEnabled: boolean;
   muted: boolean;
+  musicMuted: boolean;
   sensitivity: number;
 }
 
@@ -54,6 +58,7 @@ interface LobbyOverlayProps {
   onOpenPasswordPrompt: (code: string, roomName: string) => void;
   onClosePasswordPrompt: () => void;
   onQuickJoin: (name: string) => void;
+  onCalibrateGyro?: () => void;
 }
 
 type MenuView = 'home' | 'solo_worlds' | 'multiplayer' | 'settings';
@@ -74,6 +79,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
   onOpenPasswordPrompt,
   onClosePasswordPrompt,
   onQuickJoin,
+  onCalibrateGyro,
 }) => {
   const [view, setView] = useState<MenuView>(initialRoomCode ? 'multiplayer' : 'home');
   const [mpTab, setMpTab] = useState<MpTab>('public');
@@ -160,8 +166,11 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
             {/* Left Column: Game Identity & Survival Highlights */}
             <div className="lg:col-span-6 flex flex-col justify-between gap-5">
               <div>
-                <div className="text-xs font-semibold tracking-wider uppercase text-amber-400 mb-2">
-                  3D Wilderness & Cavern Survival
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div className="text-xs font-semibold tracking-wider uppercase text-amber-400">
+                    3D Wilderness & Cavern Survival
+                  </div>
+                  <PWAInstallButton />
                 </div>
                 <h1 className="font-display text-5xl sm:text-6xl font-bold tracking-tight text-slate-100 leading-none mb-3 text-balance">
                   Nightfall Hollow
@@ -897,10 +906,10 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                   Graphics Quality
                 </div>
                 <p className="text-xs text-slate-400">
-                  Use Low on mobile or older GPUs for highest frame rate.
+                  Use Very Low or Low on mobile or older GPUs for highest frame rate.
                 </p>
-                <div className="grid grid-cols-3 gap-2 pt-1">
-                  {(['low', 'medium', 'high'] as QualityPreset[]).map((q) => (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                  {(['very_low', 'low', 'medium', 'high'] as QualityPreset[]).map((q) => (
                     <button
                       key={q}
                       type="button"
@@ -911,7 +920,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                           : 'bg-[#0d1117] border-white/10 text-slate-300 hover:border-white/25'
                       }`}
                     >
-                      {q}
+                      {q === 'very_low' ? 'Very Low' : q}
                     </button>
                   ))}
                 </div>
@@ -981,6 +990,34 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                     </button>
                   ))}
                 </div>
+                <div className="pt-2 border-t border-white/8 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs text-slate-300">
+                    <Smartphone className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Android Gyroscope Look</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {settings.gyroEnabled && onCalibrateGyro && (
+                      <button
+                        type="button"
+                        onClick={onCalibrateGyro}
+                        className="px-2.5 py-1 rounded-md border border-sky-400/35 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-200 transition-colors"
+                      >
+                        Calibrate
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSettings({ gyroEnabled: !settings.gyroEnabled })}
+                      className={`px-3 py-1 rounded-md border text-xs font-semibold transition-colors ${
+                        settings.gyroEnabled
+                          ? 'bg-sky-500/20 border-sky-400 text-sky-300'
+                          : 'bg-[#0d1117] border-white/10 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {settings.gyroEnabled ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Audio & Look Sensitivity */}
@@ -994,17 +1031,30 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                     )}
                     Sound &amp; Sensitivity
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateSettings({ muted: !settings.muted })}
-                    className={`px-3 py-1 rounded-md border text-xs font-semibold ${
-                      settings.muted
-                        ? 'bg-rose-500/20 border-rose-400 text-rose-300'
-                        : 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-                    }`}
-                  >
-                    {settings.muted ? 'Audio Muted' : 'Audio On'}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSettings({ muted: !settings.muted })}
+                      className={`px-2.5 py-1 rounded-md border text-xs font-semibold ${
+                        settings.muted
+                          ? 'bg-rose-500/20 border-rose-400 text-rose-300'
+                          : 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                      }`}
+                    >
+                      {settings.muted ? 'SFX Muted' : 'SFX On'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSettings({ musicMuted: !settings.musicMuted })}
+                      className={`px-2.5 py-1 rounded-md border text-xs font-semibold ${
+                        settings.musicMuted
+                          ? 'bg-slate-800 border-white/15 text-slate-400'
+                          : 'bg-amber-500/20 border-amber-400 text-amber-300'
+                      }`}
+                    >
+                      {settings.musicMuted ? 'Music Off' : 'Music On'}
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -1052,6 +1102,19 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                   <span>128m (Balanced)</span>
                   <span>208m (Far Horizon)</span>
                 </div>
+              </div>
+
+              {/* Android App / Mobile Install Card */}
+              <div className="md:col-span-2 bg-[#161c25] border border-white/8 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="text-sm font-semibold text-slate-100">
+                    Install Mobile App (Android / iOS)
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Add Nightfall Hollow to your Android home screen for fullscreen play, or build the included Capacitor Android project for a standalone APK.
+                  </p>
+                </div>
+                <PWAInstallButton />
               </div>
             </div>
           </div>

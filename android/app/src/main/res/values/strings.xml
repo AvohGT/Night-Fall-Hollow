@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Nightfall Hollow</string>
+    <string name="title_activity_main">Nightfall Hollow</string>
+    <string name="package_name">com.nightfallhollow.survival</string>
+    <string name="custom_url_scheme">com.nightfallhollow.survival</string>
+</resources>

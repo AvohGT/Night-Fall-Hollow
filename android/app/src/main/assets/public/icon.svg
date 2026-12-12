@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="55%" stop-color="#0f151f" />
+      <stop offset="100%" stop-color="#090c11" />
+    </radialGradient>
+    <radialGradient id="emberGlow" cx="50%" cy="62%" r="42%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.48" />
+      <stop offset="55%" stop-color="#ea580c" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#090c11" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="shieldMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="50%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="flameOuter" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#ea580c" />
+      <stop offset="60%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#fde047" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)" />
+  <rect width="512" height="512" fill="url(#emberGlow)" />
+
+  <!-- Subtle stars -->
+  <circle cx="108" cy="112" r="4" fill="#94a3b8" opacity="0.6" />
+  <circle cx="404" cy="96" r="5" fill="#bae6fd" opacity="0.7" />
+  <circle cx="386" cy="176" r="3" fill="#94a3b8" opacity="0.5" />
+  <circle cx="132" cy="192" r="3" fill="#fde68a" opacity="0.55" />
+
+  <!-- Crescent Moon -->
+  <path d="M378 88c-28 10-44 41-34 69 9 25 35 40 61 36-20 19-50 22-74 6-26-18-32-54-14-80 15-21 40-33 61-31z" fill="#e2e8f0" opacity="0.88" />
+
+  <!-- Shield Emblem (centered inside 80% safe zone for maskable compatibility) -->
+  <path d="M256 96 L378 144 V254 C378 332 325 392 256 422 C187 392 134 332 134 254 V144 Z" fill="url(#shieldMetal)" stroke="#f59e0b" stroke-width="12" stroke-linejoin="round" />
+  <path d="M256 122 L354 160 V252 C354 316 310 366 256 393 C202 366 158 316 158 252 V160 Z" fill="#0d131c" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="4" />
+
+  <!-- Campfire Logs -->
+  <g stroke="#78350f" stroke-width="14" stroke-linecap="round">
+    <line x1="202" y1="322" x2="310" y2="300" />
+    <line x1="202" y1="300" x2="310" y2="322" />
+  </g>
+
+  <!-- Hearth Flame -->
+  <path d="M256 168 C294 214 314 248 300 286 C291 309 275 320 256 320 C237 320 221 309 212 286 C198 248 218 214 256 168 Z" fill="url(#flameOuter)" />
+  <path d="M256 218 C276 244 285 264 277 288 C272 301 264 307 256 307 C248 307 240 301 235 288 C227 264 236 244 256 218 Z" fill="#fef08a" />
+</svg>

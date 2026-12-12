@@ -66,7 +66,16 @@ app.get('/api/rooms', (_req, res) => {
   res.json({ rooms: list });
 });
 
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ noServer: true });
+
+server.on('upgrade', (request, socket, head) => {
+  const pathname = (request.url || '').split('?')[0];
+  if (pathname === '/ws') {
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      wss.emit('connection', ws, request);
+    });
+  }
+});
 
 wss.on('connection', (ws: WebSocket, req) => {
   let activeRoom: GameRoom | null = null;
@@ -77,10 +86,14 @@ wss.on('connection', (ws: WebSocket, req) => {
     req.socket.remoteAddress ||
     '';
 
-  const leaveCurrentRoom = () => {
+  const leaveCurrentRoom = (gracefulDisconnect = false) => {
     if (activeRoom && activePlayerId) {
-      activeRoom.removePlayer(activePlayerId);
-      if (activeRoom.isEmpty()) {
+      if (gracefulDisconnect) {
+        activeRoom.disconnectPlayer(activePlayerId);
+      } else {
+        activeRoom.removePlayer(activePlayerId);
+      }
+      if (activeRoom.isEmpty() && !activeRoom.hasPendingReconnects()) {
         rooms.delete(activeRoom.code);
       }
       activeRoom = null;
@@ -97,7 +110,7 @@ wss.on('connection', (ws: WebSocket, req) => {
     }
 
     if (msg.type === 'room:create') {
-      leaveCurrentRoom();
+      leaveCurrentRoom(false);
       const code = generateRoomCode();
       const room = new GameRoom(code, {
         mode: msg.mode ?? 'public',
@@ -116,18 +129,81 @@ wss.on('connection', (ws: WebSocket, req) => {
       return;
     }
 
+    if (msg.type === 'room:reconnect') {
+      leaveCurrentRoom(false);
+      const normalizedCode = (msg.roomCode || '').trim().toUpperCase();
+      const room = rooms.get(normalizedCode);
+      if (!room) {
+        ws.send(
+          JSON.stringify({
+            type: 'room:error',
+            code: 'NOT_FOUND',
+            roomCode: normalizedCode,
+            message: `Session "${normalizedCode}" expired while disconnected.`,
+          })
+        );
+        return;
+      }
+      if (room.isBanned(msg.name, msg.clientId, remoteIp)) {
+        ws.send(
+          JSON.stringify({
+            type: 'room:error',
+            code: 'BANNED',
+            roomCode: normalizedCode,
+            message: `You are banned from "${room.roomName}" (${normalizedCode}).`,
+          })
+        );
+        return;
+      }
+      if (room.hasPassword && !room.verifyPassword(msg.password)) {
+        ws.send(
+          JSON.stringify({
+            type: 'room:error',
+            code: 'INVALID_PASSWORD',
+            roomCode: normalizedCode,
+            message: `Invalid room password for "${room.roomName}" (${normalizedCode}).`,
+          })
+        );
+        return;
+      }
+      const reattachedId = room.reconnectPlayer(ws, msg.clientId, msg.name, { remoteIp });
+      if (reattachedId) {
+        activeRoom = room;
+        activePlayerId = reattachedId;
+        return;
+      }
+      // Fallback: if grace slot expired but room still exists with space, rejoin directly
+      if (room.mode !== 'solo' && !room.isFull()) {
+        const pid = room.addPlayer(ws, msg.name, { clientId: msg.clientId, remoteIp });
+        if (pid) {
+          activeRoom = room;
+          activePlayerId = pid;
+          return;
+        }
+      }
+      ws.send(
+        JSON.stringify({
+          type: 'room:error',
+          code: 'NOT_FOUND',
+          roomCode: normalizedCode,
+          message: `Could not resume session "${normalizedCode}".`,
+        })
+      );
+      return;
+    }
+
     if (msg.type === 'room:save_and_quit') {
       const savedWorld =
         activeRoom && activePlayerId && activeRoom.mode === 'solo'
           ? activeRoom.exportSavedWorld(activePlayerId)
           : undefined;
-      leaveCurrentRoom();
+      leaveCurrentRoom(false);
       ws.send(JSON.stringify({ type: 'room:saved_and_left', savedWorld }));
       return;
     }
 
     if (msg.type === 'room:join') {
-      leaveCurrentRoom();
+      leaveCurrentRoom(false);
       const normalizedCode = (msg.roomCode || '').trim().toUpperCase();
       const room = rooms.get(normalizedCode);
       if (!room) {
@@ -207,7 +283,7 @@ wss.on('connection', (ws: WebSocket, req) => {
     }
 
     if (msg.type === 'room:quick_join') {
-      leaveCurrentRoom();
+      leaveCurrentRoom(false);
       let targetRoom: GameRoom | undefined;
       for (const r of rooms.values()) {
         if (
@@ -235,14 +311,14 @@ wss.on('connection', (ws: WebSocket, req) => {
 
     if (activeRoom && activePlayerId) {
       activeRoom.handleMessage(activePlayerId, msg);
-      if (activeRoom.isEmpty()) {
+      if (activeRoom.isEmpty() && !activeRoom.hasPendingReconnects()) {
         rooms.delete(activeRoom.code);
       }
     }
   });
 
   ws.on('close', () => {
-    leaveCurrentRoom();
+    leaveCurrentRoom(true);
   });
 });
 
@@ -252,7 +328,12 @@ setInterval(() => {
   const now = Date.now();
   const dt = Math.min(0.1, (now - lastTick) / 1000);
   lastTick = now;
-  for (const room of rooms.values()) {
+  for (const [code, room] of Array.from(rooms.entries())) {
+    room.pruneExpiredDisconnects(now);
+    if (room.isEmpty() && !room.hasPendingReconnects()) {
+      rooms.delete(code);
+      continue;
+    }
     room.step(dt);
   }
 }, 50);
@@ -261,9 +342,34 @@ async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: process.env.DISABLE_HMR === 'true' ? false : { server },
+        ...(process.env.DISABLE_HMR === 'true' ? { hmr: false } : {}),
+      },
       appType: 'spa',
     });
+    if (process.env.DISABLE_HMR === 'true') {
+      app.get('/@vite/client', async (_req, res, next) => {
+        try {
+          const result = await vite.transformRequest('/@vite/client');
+          if (!result) return next();
+          const patched = result.code
+            .replace(
+              'transport.connect(createHMRHandler(handleMessage));',
+              'transport.send = async () => {}; transport.invoke = async () => undefined; /* HMR disabled via DISABLE_HMR */'
+            )
+            .replace(
+              'this.logger.error(err);',
+              'if (!(err instanceof SendBeforeConnectError)) this.logger.error(err);'
+            );
+          res.setHeader('Cache-Control', 'no-cache');
+          res.type('application/javascript').send(patched);
+        } catch (err) {
+          next(err);
+        }
+      });
+    }
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');

@@ -22,6 +22,7 @@ export interface MaterialLibrary {
   ironOreMat: THREE.MeshStandardMaterial;
   coalOreMat: THREE.MeshStandardMaterial;
   crystalOreMat: THREE.MeshStandardMaterial;
+  waterTex: THREE.CanvasTexture;
   waterMat: THREE.MeshStandardMaterial;
   contactShadowMat: THREE.MeshBasicMaterial;
   dispose: () => void;
@@ -87,7 +88,7 @@ function createCaveTextures(maxAniso: number, texSize: number): {
   const [c, ctx] = makeCanvas(texSize);
   const [bc, bctx] = makeCanvas(texSize);
 
-  ctx.fillStyle = '#2d333d';
+  ctx.fillStyle = '#404856';
   ctx.fillRect(0, 0, texSize, texSize);
   bctx.fillStyle = '#707070';
   bctx.fillRect(0, 0, texSize, texSize);
@@ -96,7 +97,7 @@ function createCaveTextures(maxAniso: number, texSize: number): {
   for (let i = 0; i < bands; i++) {
     const y = Math.random() * texSize;
     const h = 2 + Math.random() * 12;
-    const v = 35 + Math.floor(Math.random() * 28);
+    const v = 54 + Math.floor(Math.random() * 34);
     ctx.fillStyle = `rgba(${v}, ${v + 4}, ${v + 12}, 0.45)`;
     ctx.fillRect(0, y, texSize, h);
 
@@ -203,8 +204,50 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function createWaterTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 256;
+  const [c, ctx] = makeCanvas(size);
+  ctx.fillStyle = '#2983a8';
+  ctx.fillRect(0, 0, size, size);
+
+  // Seamless caustic & wave streaks (wrapped horizontally & vertically)
+  for (let i = 0; i < 64; i++) {
+    const x = ((i * 73) % size);
+    const y = ((i * 41) % size);
+    const rx = 18 + (i % 5) * 8;
+    const ry = 6 + (i % 3) * 3;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(148, 226, 255, 0.22)' : 'rgba(18, 92, 128, 0.25)';
+    for (const ox of [-size, 0, size]) {
+      for (const oy of [-size, 0, size]) {
+        ctx.beginPath();
+        ctx.ellipse(x + ox, y + oy, rx, ry, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  ctx.strokeStyle = 'rgba(210, 245, 255, 0.24)';
+  ctx.lineWidth = 1.6;
+  for (let row = 16; row < size; row += 32) {
+    ctx.beginPath();
+    for (let x = 0; x <= size; x += 8) {
+      const y = row + Math.sin((x / size) * Math.PI * 4 + row * 0.2) * 3.5;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
 export function createMaterialLibrary(renderer: THREE.WebGLRenderer, isSoftwareGl: boolean): MaterialLibrary {
-  const maxAniso = isSoftwareGl ? 1 : Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = isSoftwareGl ? 1 : Math.min(2, renderer.capabilities.getMaxAnisotropy());
   const texSize = isSoftwareGl ? 256 : 512;
 
   const { albedo: terrainAlbedo, bump: terrainBump } = createTerrainTextures(maxAniso, texSize);
@@ -215,134 +258,144 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer, isSoftwareG
   const plankTex = createWoodTexture('#946b46', '#5e4026', maxAniso);
   const crateTex = createWoodTexture('#8a623c', '#452e1a', maxAniso);
   const shadowTex = createContactShadowTexture();
+  const waterTex = createWaterTexture(maxAniso);
 
   const barkMat = new THREE.MeshStandardMaterial({
     map: barkTex,
     roughness: 0.92,
     metalness: 0.02,
+    envMapIntensity: 0,
   });
 
   const birchBarkMat = new THREE.MeshStandardMaterial({
     map: birchTex,
     roughness: 0.85,
     metalness: 0.01,
+    envMapIntensity: 0,
   });
 
   const scrubWoodMat = new THREE.MeshStandardMaterial({
     color: 0x6c5442,
     roughness: 0.94,
     metalness: 0.02,
+    envMapIntensity: 0,
   });
 
   const pineNeedlesMat = new THREE.MeshStandardMaterial({
     color: 0x26422b,
     roughness: 0.85,
     metalness: 0.0,
+    envMapIntensity: 0,
   });
 
   const oakCanopyMat = new THREE.MeshStandardMaterial({
     color: 0x3b592c,
     roughness: 0.82,
     metalness: 0.0,
+    envMapIntensity: 0,
   });
 
   const autumnCanopyMat = new THREE.MeshStandardMaterial({
     color: 0xc26d27,
     roughness: 0.8,
     metalness: 0.0,
+    envMapIntensity: 0,
   });
 
   const scrubFoliageMat = new THREE.MeshStandardMaterial({
     color: 0x6e7539,
     roughness: 0.88,
     metalness: 0.0,
+    envMapIntensity: 0,
   });
 
   const graniteMat = new THREE.MeshStandardMaterial({
     map: caveAlbedo,
-    bumpMap: caveBump,
+    bumpMap: isSoftwareGl ? null : caveBump,
     bumpScale: 0.08,
     color: 0x9aa4b2,
     roughness: 0.84,
     metalness: 0.06,
+    envMapIntensity: 0,
   });
 
   const timberLogMat = new THREE.MeshStandardMaterial({
     map: logTex,
     roughness: 0.78,
     metalness: 0.04,
+    envMapIntensity: 0,
   });
 
   const timberPlankMat = new THREE.MeshStandardMaterial({
     map: plankTex,
     roughness: 0.72,
     metalness: 0.05,
+    envMapIntensity: 0,
   });
 
   const crateMat = new THREE.MeshStandardMaterial({
     map: crateTex,
     roughness: 0.76,
     metalness: 0.05,
+    envMapIntensity: 0,
   });
 
   const shingleMat = new THREE.MeshStandardMaterial({
     color: 0x38414e,
     roughness: 0.86,
     metalness: 0.12,
+    envMapIntensity: 0,
   });
 
   const darkIronMat = new THREE.MeshStandardMaterial({
     color: 0x2c333d,
-    roughness: 0.36,
-    metalness: 0.85,
+    roughness: 0.45,
+    metalness: 0.72,
+    envMapIntensity: 0.25,
   });
 
   const copperOreMat = new THREE.MeshStandardMaterial({
     color: 0xd9733f,
-    roughness: 0.32,
-    metalness: 0.82,
+    roughness: 0.38,
+    metalness: 0.72,
     emissive: 0x3a1808,
-    emissiveIntensity: 0.35,
+    emissiveIntensity: 0.28,
+    envMapIntensity: 0.3,
   });
 
   const ironOreMat = new THREE.MeshStandardMaterial({
     color: 0xaab6c4,
-    roughness: 0.28,
-    metalness: 0.9,
+    roughness: 0.36,
+    metalness: 0.78,
+    envMapIntensity: 0.28,
   });
 
   const coalOreMat = new THREE.MeshStandardMaterial({
     color: 0x1e232b,
-    roughness: 0.45,
-    metalness: 0.35,
+    roughness: 0.52,
+    metalness: 0.28,
+    envMapIntensity: 0.2,
   });
 
-  const crystalOreMat: THREE.MeshStandardMaterial = isSoftwareGl
-    ? new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.95,
-        roughness: 0.18,
-        metalness: 0.3,
-      })
-    : new THREE.MeshPhysicalMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.9,
-        roughness: 0.12,
-        metalness: 0.15,
-        clearcoat: 1.0,
-        transmission: 0.35,
-        thickness: 0.8,
-        ior: 1.75,
-      });
+  const crystalOreMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.92,
+    roughness: 0.16,
+    metalness: 0.32,
+    envMapIntensity: 0.35,
+  });
 
   const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x2b6e8a,
-    roughness: 0.16,
-    metalness: 0.35,
+    map: waterTex,
+    color: 0x67c8ea,
+    roughness: 0.26,
+    metalness: 0.08,
+    envMapIntensity: 0.15,
     transparent: true,
     opacity: 0.78,
+    side: THREE.DoubleSide,
+    depthWrite: false,
   });
 
   const contactShadowMat = new THREE.MeshBasicMaterial({
@@ -363,6 +416,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer, isSoftwareG
     plankTex,
     crateTex,
     shadowTex,
+    waterTex,
     barkMat,
     birchBarkMat,
     scrubWoodMat,
@@ -406,6 +460,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer, isSoftwareG
     ironOreMat,
     coalOreMat,
     crystalOreMat,
+    waterTex,
     waterMat,
     contactShadowMat,
     dispose: () => disposables.forEach((d) => d.dispose()),
